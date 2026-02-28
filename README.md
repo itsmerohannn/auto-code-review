@@ -6,9 +6,6 @@ Designed to demonstrate modern software engineering practices including AST anal
 
 ---
 
-## Demo
-Dashboard Preview
-
 ## Key Features
 
 * AST-based structural parsing
