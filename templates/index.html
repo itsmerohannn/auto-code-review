@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Automated Code Review</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f8;
+            padding: 40px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: auto;
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            text-align: center;
+        }
+
+        button {
+            padding: 10px 20px;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #0056b3;
+        }
+
+        pre {
+            background: #111;
+            color: #0f0;
+            padding: 15px;
+            overflow-x: auto;
+            border-radius: 5px;
+            white-space: pre-wrap;
+            font-family: Consolas, monospace;
+        }
+
+        .result {
+            margin-top: 25px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Automated Code Review System</h1>
+
+    <input type="file" id="fileInput">
+    <button onclick="uploadFile()">Review Code</button>
+
+    <div class="result">
+        <h3>Review Output</h3>
+        <pre id="output">No results yet...</pre>
+    </div>
+</div>
+
+<script>
+async function uploadFile() {
+    const fileInput = document.getElementById("fileInput");
+    const output = document.getElementById("output");
+
+    if (!fileInput.files.length) {
+        alert("Please select a file");
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append("file", fileInput.files[0]);
+
+    output.textContent = "Processing...";
+
+    try {
+        const response = await fetch("/review/", {
+            method: "POST",
+            body: formData
+        });
+
+        const data = await response.json();
+        const summary = data["Analysis Summary"];
+        const dup = data["Duplicate Analysis"] || {
+            duplicate_count: 0,
+            duplicate_pairs: []
+        };
+        const pylintOut = data["Static Analysis"]["output"];
+        const llmOut = data["LLM Review"]["llm_review"];
+
+        let duplicateSection = "";
+
+        if (dup.duplicate_pairs && dup.duplicate_pairs.length > 0) {
+            duplicateSection = dup.duplicate_pairs
+                .map(d => {
+                    const f1 = d.func1.padEnd(1, " ");
+                    const f2 = d.func2.padEnd(1, " ");
+                    const sim = Number(d.similarity).toFixed(2);
+
+                    return `\t• ${f1} ≈ ${f2} (similarity: ${sim})`;
+                })
+                .join("\n");
+        } else {
+            duplicateSection = "No semantic duplicates detected.";
+        }
+
+    output.textContent =
+    `===== AUTOMATED CODE REVIEW =====
+
+     SUMMARY
+    Functions detected : ${summary["Number of functions"]}
+    Lines of code      : ${summary["Lines of code"]}
+
+     STATIC ANALYSIS (pylint)
+    ${pylintOut}
+
+     DUPLICATE ANALYSIS
+    Duplicate functions removed : ${dup["duplicate_count"]}
+    ${duplicateSection}
+
+     LLM REVIEW
+    ${llmOut}
+    `;
+
+    } catch (error) {
+        output.textContent = "Error: " + error;
+    }
+}
+</script>
+
+</body>
+</html>
